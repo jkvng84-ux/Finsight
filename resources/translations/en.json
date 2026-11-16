@@ -1,0 +1,15 @@
+{
+    "app_title": "FinSight - Personal Finance Manager",
+    "dashboard": "Dashboard",
+    "transactions": "Transactions",
+    "budgets": "Budgets",
+    "savings_goals": "Savings Goals",
+    "reports": "Reports",
+    "income": "Income",
+    "expenses": "Expenses",
+    "balance": "Balance",
+    "add_transaction": "Add Transaction",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel"
+}

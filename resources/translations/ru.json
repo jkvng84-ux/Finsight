@@ -1,0 +1,15 @@
+{
+    "app_title": "FinSight - Менеджер личных финансов",
+    "dashboard": "Панель управления",
+    "transactions": "Транзакции",
+    "budgets": "Бюджеты",
+    "savings_goals": "Цели накоплений",
+    "reports": "Отчёты",
+    "income": "Доходы",
+    "expenses": "Расходы",
+    "balance": "Баланс",
+    "add_transaction": "Добавить транзакцию",
+    "delete": "Удалить",
+    "save": "Сохранить",
+    "cancel": "Отмена"
+}
