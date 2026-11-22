@@ -12,3 +12,18 @@ resources/transactions.json
 resources/transactions.xml
 
 finsight_before_installer_backup.db
+
+# Private configuration
+.env
+.env.*
+!.env.example
+
+# Local databases and backups
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+
+# Temporary files
+*.tmp
+*.bak
