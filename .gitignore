@@ -3,7 +3,10 @@ __pycache__/
 *.py[cod]
 .idea/
 *.log
-# Generated serialization test exports
+build/
+dist/
+installer_output/
+*.spec.bak
 resources/transactions.dat
 resources/transactions.json
 resources/transactions.xml

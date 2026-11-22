@@ -3,7 +3,7 @@ from datetime import date
 
 from PySide6.QtCore import Qt, QDate
 from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QLabel, QPushButton,
+    QApplication, QMainWindow, QWidget, QLabel, QPushButton, QFileDialog,
     QVBoxLayout, QHBoxLayout, QGridLayout, QFrame, QStackedWidget,
     QScrollArea, QDialog, QLineEdit, QComboBox, QDoubleSpinBox,
     QDateEdit, QFormLayout, QMessageBox, QTableWidget,
@@ -13,24 +13,12 @@ from PySide6.QtWidgets import (
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
-from database import (
-    initialize_database,
-    add_transaction,
-    get_all_transactions,
-    delete_transaction,
-    get_financial_summary,
-    set_monthly_budget,
-    get_monthly_budgets,
-    get_monthly_summary,
-    get_expense_breakdown,
-    get_monthly_trends,
-    create_savings_goal,
-    get_savings_goals,
-    add_savings,
-    delete_savings_goal
-)
+from database import initialize_database
 
 from services import FinanceService
+from services.logger import logger
+from services.serialization import export_json, export_xml, export_binary
+from services.localization import Localization
 
 
 # ---------------------------------------------------------
@@ -269,6 +257,9 @@ class FinSightApp(QMainWindow):
         super().__init__()
         initialize_database()
         self.finance_service = FinanceService()
+        self.localization = Localization("en")
+        self.current_language = "en"
+        logger.info("FinSight application initialized")
 
         self.current_page = 0
         self.nav_buttons = []
@@ -535,6 +526,18 @@ class FinSightApp(QMainWindow):
         delete_button = make_button("Delete Selected", danger=True)
         delete_button.clicked.connect(self.delete_selected_transaction)
         actions.addWidget(delete_button)
+
+        export_json_button = make_button("Export JSON")
+        export_json_button.clicked.connect(lambda: self.export_transactions("json"))
+        actions.addWidget(export_json_button)
+
+        export_xml_button = make_button("Export XML")
+        export_xml_button.clicked.connect(lambda: self.export_transactions("xml"))
+        actions.addWidget(export_xml_button)
+
+        export_binary_button = make_button("Export Binary")
+        export_binary_button.clicked.connect(lambda: self.export_transactions("binary"))
+        actions.addWidget(export_binary_button)
         layout.addLayout(actions)
 
         self.transactions_table = self.create_transaction_table()
@@ -684,7 +687,7 @@ class FinSightApp(QMainWindow):
         self.clear_layout(self.budget_grid)
 
         month = date.today().strftime("%Y-%m")
-        budgets = get_monthly_budgets(month)
+        budgets = self.finance_service.get_monthly_budgets(month)
         self.budget_month_label.setText(date.today().strftime("%B %Y"))
 
         total_limit = sum(b["limit_cents"] for b in budgets)
@@ -814,7 +817,7 @@ class FinSightApp(QMainWindow):
             return
 
         self.clear_layout(self.savings_grid)
-        goals = get_savings_goals()
+        goals = self.finance_service.get_savings_goals()
 
         total_saved = sum(g["saved_cents"] for g in goals)
         total_target = sum(g["target_cents"] for g in goals)
@@ -975,7 +978,7 @@ class FinSightApp(QMainWindow):
             return
 
         month = self.report_month.date().toString("yyyy-MM")
-        summary = get_monthly_summary(month)
+        summary = self.finance_service.get_monthly_summary(month)
 
         self.report_summary.setText(
             f"INCOME   {money(summary['income'])}       "
@@ -1073,12 +1076,58 @@ class FinSightApp(QMainWindow):
             self.finance_service.delete_transaction(transaction_id)
             self.refresh_all()
 
-    def show_appearance(self):
-        QMessageBox.information(
+    def export_transactions(self, export_format):
+        """Export transactions to a user-selected file."""
+        filters = {
+            "json": "JSON files (*.json)",
+            "xml": "XML files (*.xml)",
+            "binary": "Binary files (*.dat)",
+        }
+        extensions = {"json": ".json", "xml": ".xml", "binary": ".dat"}
+        filename, _ = QFileDialog.getSaveFileName(
             self,
-            "FinSight Appearance",
-            "FinSight Premium uses its midnight navy and emerald teal theme."
+            "Export Transactions",
+            f"transactions{extensions[export_format]}",
+            filters[export_format],
         )
+        if not filename:
+            return
+        try:
+            transactions = self.finance_service.get_transactions()
+            exporters = {
+                "json": export_json,
+                "xml": export_xml,
+                "binary": export_binary,
+            }
+            from pathlib import Path
+            destination = Path(filename)
+            exporters[export_format](transactions, filename=str(destination))
+            logger.info("Exported %s transactions to %s", export_format, destination)
+            QMessageBox.information(self, "Export complete", f"Transactions exported to:\n{destination}")
+        except Exception as error:
+            logger.exception("Transaction export failed")
+            QMessageBox.critical(self, "Export error", str(error))
+
+    def show_appearance(self):
+        language, accepted = QInputDialog.getItem(
+            self,
+            "Appearance and language",
+            "Interface language:",
+            ["English", "Русский"],
+            0 if self.current_language == "en" else 1,
+            False,
+        )
+        if not accepted:
+            return
+        code = "ru" if language == "Русский" else "en"
+        self.localization.load_language(code)
+        self.current_language = code
+        self.setWindowTitle(self.localization.get("app_title"))
+        translated_keys = ["dashboard", "transactions", "budgets", "savings_goals", "reports"]
+        for button, key in zip(self.nav_buttons, translated_keys):
+            prefix = ["▦   ", "↔   ", "◫   ", "◎   ", "◷   "][translated_keys.index(key)]
+            button.setText(prefix + self.localization.get(key))
+        logger.info("Interface language changed to %s", code)
 
     # -----------------------------------------------------
     # GLOBAL STYLING
@@ -1356,12 +1405,20 @@ class FinSightApp(QMainWindow):
 
 
 if __name__ == "__main__":
-    initialize_database()
+    try:
+        initialize_database()
+    except Exception:
+        logger.exception("Database initialization failed")
+        raise
 
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
 
-    window = FinSightApp()
-    window.show()
-
-    sys.exit(app.exec())
+    try:
+        window = FinSightApp()
+        window.show()
+        logger.info("FinSight window displayed")
+        sys.exit(app.exec())
+    except Exception:
+        logger.exception("Unhandled application startup/runtime error")
+        raise
