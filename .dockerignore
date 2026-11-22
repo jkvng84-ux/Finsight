@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.git/
+.idea/
+.vscode/
+build/
+dist/
+installer_output/
+logs/
+*.log
+*.tmp
+*.bak
