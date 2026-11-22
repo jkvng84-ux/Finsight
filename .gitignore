@@ -10,3 +10,5 @@ installer_output/
 resources/transactions.dat
 resources/transactions.json
 resources/transactions.xml
+
+finsight_before_installer_backup.db

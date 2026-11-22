@@ -1,10 +1,42 @@
 import sqlite3
+import os
+import sys
+import shutil
+
 from pathlib import Path
 from datetime import date
 from contextlib import contextmanager
+# -------------------------------------------------
+# DATABASE LOCATION
+# -------------------------------------------------
 
-DATABASE_PATH = Path(__file__).resolve().parent / "finsight.db"
+if getattr(sys, "frozen", False):
+    # Installed / packaged application
+    local_app_data = Path(
+        os.environ.get(
+            "LOCALAPPDATA",
+            str(Path.home() / "AppData" / "Local")
+        )
+    )
+    database_directory = local_app_data / "FinSight"
+    database_directory.mkdir(parents=True, exist_ok=True)
 
+    DATABASE_PATH = database_directory / "finsight.db"
+    # Copy the bundled demonstration database only
+    # when the user does not already have a database.
+    if not DATABASE_PATH.exists():
+        bundled_database = (
+            Path(sys._MEIPASS) / "finsight.db"
+        )
+
+        if bundled_database.exists():
+            shutil.copy2(bundled_database, DATABASE_PATH)
+
+else:
+    # Development application: keep using the existing DB.
+    DATABASE_PATH = (
+        Path(__file__).resolve().parent / "finsight.db"
+    )
 
 @contextmanager
 def get_connection():
