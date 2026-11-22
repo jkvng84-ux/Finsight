@@ -14,12 +14,23 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 
 from database import (
-    initialize_database, add_transaction, get_all_transactions,
-    delete_transaction, get_financial_summary, set_monthly_budget,
-    get_monthly_budgets, get_monthly_summary, get_expense_breakdown,
-    get_monthly_trends, create_savings_goal, get_savings_goals,
-    add_savings, delete_savings_goal
+    initialize_database,
+    add_transaction,
+    get_all_transactions,
+    delete_transaction,
+    get_financial_summary,
+    set_monthly_budget,
+    get_monthly_budgets,
+    get_monthly_summary,
+    get_expense_breakdown,
+    get_monthly_trends,
+    create_savings_goal,
+    get_savings_goals,
+    add_savings,
+    delete_savings_goal
 )
+
+from services import FinanceService
 
 
 # ---------------------------------------------------------
@@ -257,6 +268,7 @@ class FinSightApp(QMainWindow):
     def __init__(self):
         super().__init__()
         initialize_database()
+        self.finance_service = FinanceService()
 
         self.current_page = 0
         self.nav_buttons = []
@@ -575,7 +587,7 @@ class FinSightApp(QMainWindow):
         if not hasattr(self, "transactions_table"):
             return
 
-        transactions = get_all_transactions()
+        transactions = self.finance_service.get_transactions()
         search = self.transaction_search.text().strip().lower()
         category = self.transaction_category_filter.currentText()
         transaction_type = self.transaction_type_filter.currentText().lower()
@@ -656,7 +668,7 @@ class FinSightApp(QMainWindow):
 
         if dialog.exec():
             try:
-                set_monthly_budget(
+                self.finance_service.set_monthly_budget(
                     category.currentText(),
                     amount.value(),
                     date.today().strftime("%Y-%m")
@@ -792,7 +804,7 @@ class FinSightApp(QMainWindow):
 
         if dialog.exec():
             try:
-                create_savings_goal(name.text(), target.value())
+                self.finance_service.create_savings_goal(name.text(), target.value())
                 self.refresh_savings()
             except Exception as error:
                 QMessageBox.critical(self, "Savings error", str(error))
@@ -890,7 +902,7 @@ class FinSightApp(QMainWindow):
 
         if accepted:
             try:
-                add_savings(goal_id, amount)
+                self.finance_service.add_savings(goal_id, amount)
                 self.refresh_savings()
             except Exception as error:
                 QMessageBox.critical(self, "Savings error", str(error))
@@ -902,7 +914,7 @@ class FinSightApp(QMainWindow):
         )
 
         if answer == QMessageBox.StandardButton.Yes:
-            delete_savings_goal(goal_id)
+            self.finance_service.delete_savings_goal(goal_id)
             self.refresh_savings()
 
     # -----------------------------------------------------
@@ -973,10 +985,10 @@ class FinSightApp(QMainWindow):
         )
 
         self.expense_chart.draw_expenses(
-            get_expense_breakdown(month)
+            self.finance_service.get_expense_breakdown(month)
         )
         self.report_cash_chart.draw_cash_flow(
-            get_monthly_trends(6)
+            self.finance_service.get_monthly_trends(6)
         )
 
     # -----------------------------------------------------
@@ -996,14 +1008,16 @@ class FinSightApp(QMainWindow):
                 FinSightApp.clear_layout(child_layout)
 
     def refresh_dashboard(self):
-        summary = get_financial_summary()
+        summary = self.finance_service.get_financial_summary()
         self.dashboard_balance.setText(money(summary["balance"]))
         self.dashboard_income.setText(money(summary["income"]))
         self.dashboard_expenses.setText(money(summary["expenses"]))
 
-        self.dashboard_chart.draw_cash_flow(get_monthly_trends(6))
+        self.dashboard_chart.draw_cash_flow(
+            self.finance_service.get_monthly_trends(6)
+        )
         self.populate_transaction_table(
-            self.recent_table, get_all_transactions()[:5]
+            self.recent_table, self.finance_service.get_transactions()[:5]
         )
 
     def refresh_all(self):
@@ -1018,7 +1032,14 @@ class FinSightApp(QMainWindow):
 
         if dialog.exec():
             try:
-                add_transaction(**dialog.get_data())
+                data = dialog.get_data()
+                self.finance_service.add_transaction(
+                    description=data["description"],
+                    category=data["category"],
+                    transaction_type=data["transaction_type"],
+                    amount_cents=int(round(data["amount"] * 100)),
+                    transaction_date=data["transaction_date"]
+                )
                 self.refresh_all()
                 QMessageBox.information(
                     self, "Success", "Transaction added successfully."
@@ -1049,7 +1070,7 @@ class FinSightApp(QMainWindow):
         )
 
         if answer == QMessageBox.StandardButton.Yes:
-            delete_transaction(transaction_id)
+            self.finance_service.delete_transaction(transaction_id)
             self.refresh_all()
 
     def show_appearance(self):
